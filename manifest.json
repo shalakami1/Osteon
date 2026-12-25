@@ -1,0 +1,21 @@
+{
+  "name": "Osteon OS — نظام تشغيل جراح العظام",
+  "short_name": "Osteon",
+  "description": "منظومة محلية متكاملة لطبيب جراحة العظام: المستشفى والعمليات، المذاكرة والأبحاث، وصناعة المحتوى الطبي — تعمل بدون إنترنت.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./assets/osteon-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
