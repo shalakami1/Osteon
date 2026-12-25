@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark" data-mode="hospital">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Osteon OS — نظام تشغيل جراح العظام</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/osteon-logo.svg" />
+  <link rel="apple-touch-icon" href="./assets/osteon-logo.svg" />
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <div id="pinOverlay" class="pin-overlay hidden">
+    <div class="pin-box">
+      <img src="./assets/osteon-logo.svg" alt="Osteon" width="56" height="56" style="margin-bottom:10px;" />
+      <h2 style="margin:0 0 6px;">Osteon OS مقفل</h2>
+      <p style="margin:0 0 16px; font-size:0.86rem; color:var(--muted);">أدخل رمز الـ PIN المحلي لفتح بياناتك</p>
+      <form id="pinUnlockForm">
+        <input id="pinUnlockInput" class="input ltr" type="password" inputmode="numeric" placeholder="••••" style="text-align:center; font-size:1.2rem; margin-bottom:10px;" required />
+        <div id="pinError" style="color:var(--red); font-size:0.82rem; margin-bottom:10px;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">فتح التطبيق</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="./assets/osteon-logo.svg" alt="Osteon Logo" />
+          <div>
+            <div class="brand-title">Osteon <span style="color:var(--accent); font-size:0.78rem;">OS v1.4</span></div>
+            <div class="brand-sub">Local-First Orthopedic Command</div>
+          </div>
+        </div>
+        <div class="topbar-controls">
+          <select id="dayModeSelect" class="day-select" aria-label="إيقاع اليوم">
+            <option value="regular">يوم عادي</option>
+            <option value="on_call">نوبتجية On-Call</option>
+            <option value="post_call">بعد النوبتجية Post-Call</option>
+            <option value="off_day">إجازة Off-Day</option>
+          </select>
+          <button class="icon-btn" data-action="open-cmd" title="بحث سريع (Ctrl+K)">🔍 أمر سريع</button>
+          <button id="gracefulBtn" class="icon-btn" data-action="toggle-graceful" title="وضع التعافي">🔋 تعافي</button>
+          <button class="icon-btn" data-action="toggle-theme" title="تبديل الوضع الليلي/النهاري">🌓</button>
+          <button class="icon-btn" data-action="open-settings" title="المزامنة والنسخ والأمان">🛡️ مزامنة</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="desktop-modes" aria-label="الأوضاع السياقية">
+      <button class="mode-tab active" data-set-mode="hospital">🦴 المستشفى والعمليات</button>
+      <button class="mode-tab" data-set-mode="study">📚 المذاكرة والأبحاث</button>
+      <button class="mode-tab" data-set-mode="content">🎥 ستوديو المحتوى</button>
+    </nav>
+
+    <div id="bannersArea"></div>
+    <main id="mainView"></main>
+  </div>
+
+  <button id="fabBtn" class="fab" type="button">
+    <span>+</span>
+    <span id="fabLabel">تسجيل حالة (45ث)</span>
+  </button>
+
+  <nav class="bottom-nav" aria-label="التنقل السفلي">
+    <button class="nav-item active" data-set-mode="hospital">
+      <span class="nav-icon">🦴</span>
+      <span>المستشفى</span>
+    </button>
+    <button class="nav-item" data-set-mode="study">
+      <span class="nav-icon">📚</span>
+      <span>المذاكرة</span>
+    </button>
+    <button class="nav-item" data-set-mode="content">
+      <span class="nav-icon">🎥</span>
+      <span>المحتوى</span>
+    </button>
+  </nav>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="modal-title"></h3>
+        <button type="button" class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="cmdPaletteBackdrop" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:540px; padding:14px;">
+      <input id="cmdPaletteInput" class="input" placeholder="اكتب أداة أو مقاسًا: TAD، 3.5، SBAR، ASIA، Kocher، OSCE، T-test..." autocomplete="off" />
+      <div id="cmdPaletteList" style="margin-top:10px; display:flex; flex-direction:column; gap:6px; max-height:60vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
