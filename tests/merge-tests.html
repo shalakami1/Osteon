@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Osteon Core — Automated Test Suite</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --surface: #111827;
+      --card: #1E293B;
+      --border: #334155;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --emerald: #10B981;
+      --red: #EF4444;
+      --amber: #F59E0B;
+      --sky: #38BDF8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; color: var(--emerald); }
+    .subtitle { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+    button {
+      background: var(--emerald);
+      color: #042f2e;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-num { font-size: 1.6rem; font-weight: 800; direction: ltr; }
+    .stat-label { font-size: 0.85rem; color: var(--muted); }
+    .group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .group-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--sky);
+      margin: 0 0 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .test-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      background: var(--card);
+    }
+    .badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      direction: ltr;
+      flex-shrink: 0;
+    }
+    .pass { background: rgba(16, 185, 129, 0.18); color: var(--emerald); }
+    .fail { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+    .err-msg {
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #FCA5A5;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    .note {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #FDE68A;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Osteon Core — فحص النواة البرمجية</h1>
+        <p class="subtitle">اختبار تلقائي لـ Taxonomy و PHI Guard و Crypto و IndexedDB و Merge Engine</p>
+      </div>
+      <button id="rerunBtn">إعادة التشغيل</button>
+    </header>
+
+    <div class="note">
+      تعمل اختبارات ES6 و Web Crypto تلقائيًا عبر <strong>GitHub Pages (HTTPS)</strong> أو <code>localhost</code>. لا تمس هذه الصفحة بياناتك الحقيقية لأنها تستخدم قواعد بيانات اختبار معزولة تُحذف تلقائيًا بعد انتهاء الفحص.
+    </div>
+
+    <div class="summary">
+      <div class="stat"><div class="stat-num" id="statTotal">0</div><div class="stat-label">إجمالي الاختبارات</div></div>
+      <div class="stat"><div class="stat-num" id="statPass" style="color: var(--emerald);">0</div><div class="stat-label">ناجح (PASS)</div></div>
+      <div class="stat"><div class="stat-num" id="statFail" style="color: var(--red);">0</div><div class="stat-label">فاشل (FAIL)</div></div>
+      <div class="stat"><div class="stat-num" id="statTime" style="color: var(--sky);">0ms</div><div class="stat-label">الزمن</div></div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script type="module">
+    import { TAXONOMY_LIST, searchDiagnoses, resolveTaxonomy, buildReferenceLinks } from '../js/core/taxonomy.js';
+    import { normalizeDigits, scanText, redactText, scanRecord, sanitizeRecord } from '../js/core/phi-guard.js';
+    import { generateUUID, hashPin, verifyPin, encryptPayload, decryptPayload, isEncryptedEnvelope } from '../js/core/crypto.js';
+    import { openOsteonDB, deleteOsteonDB, saveRecord, softDeleteRecord, getAllRecords, getRecord, getBackupStatus, markBackupCompleted, PHIViolationError } from '../js/core/db.js';
+    import { validateImportEnvelope, resolveRecordConflict, exportBackupEnvelope, executeMerge } from '../js/core/merge.js';
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message || 'Assertion failed');
+    }
+
+    const suites = [
+      {
+        title: '1. التصنيف الموحّد وقاموس التشخيصات (taxonomy.js)',
+        tests: [
+          {
+            name: 'تغطية التخصصات الـ 9 + فئة الطوارئ 00-INBOX',
+            fn: async () => {
+              assert(TAXONOMY_LIST.length === 10, `Expected 10 taxonomy items, got ${TAXONOMY_LIST.length}`);
+              assert(TAXONOMY_LIST.some((t) => t.code === '01-TRAUMA'), 'Missing 01-TRAUMA');
+              assert(TAXONOMY_LIST.some((t) => t.code === '00-INBOX'), 'Missing 00-INBOX');
+            },
+          },
+          {
+            name: 'البحث بالمرادفات الإنجليزية والعربية والتصنيف التلقائي',
+            fn: async () => {
+              assert(resolveTaxonomy('NOF Garden IV') === '01-TRAUMA', 'NOF should resolve to 01-TRAUMA');
+              assert(resolveTaxonomy('خشونة الركبة') === '02-ARTHRO', 'Knee OA Arabic should resolve to 02-ARTHRO');
+              assert(resolveTaxonomy('الرباط الصليبي') === '03-SPORTS', 'ACL Arabic should resolve to 03-SPORTS');
+              assert(resolveTaxonomy('Gartland III') === '06-PEDS', 'Gartland should resolve to 06-PEDS');
+              assert(resolveTaxonomy('موضوع غير موجود إطلاقًا') === '00-INBOX', 'Unknown must fallback to 00-INBOX');
+              assert(searchDiagnoses('weber').length >= 1, 'Weber should match ankle fracture');
+            },
+          },
+          {
+            name: 'توليد الروابط المرجعية لـ AO و Orthobullets و PubMed',
+            fn: async () => {
+              const links = buildReferenceLinks('Distal Radius');
+              assert(links.ao.includes('aofoundation.org'), 'Invalid AO link');
+              assert(links.pubmed.includes('pubmed.ncbi.nlm.nih.gov'), 'Invalid PubMed link');
+            },
+          },
+        ],
+      },
+      {
+        title: '2. حارس الخصوصية المصري (phi-guard.js)',
+        tests: [
+          {
+            name: 'رصد أرقام الموبايل المصرية (إنجليزي وعربي) والرقم القومي والبريد',
+            fn: async () => {
+              assert(normalizeDigits('٠١٠١٢٣٤٥٦٧٨') === '01012345678', 'Arabic digit normalization failed');
+              const s1 = scanText('التواصل على ٠١٠١٢٣٤٥٦٧٨ أو +20 112-345-6789');
+              assert(s1.hasPHI && s1.findings.length >= 2, 'Failed to detect Egyptian mobiles');
+              const s2 = scanText('الرقم القومي 29505012101234');
+              assert(s2.hasPHI && s2.findings[0].type === 'national_id', 'Failed to detect National ID');
+              const s3 = scanText('mail: doc@example.com');
+              assert(s3.hasPHI && s3.findings[0].type === 'email', 'Failed to detect email');
+            },
+          },
+          {
+            name: 'عدم إطلاق إنذار كاذب مع القياسات الجراحية واسم الاستشاري',
+            fn: async () => {
+              const clean = scanText('المريض يعاني من كسر Garden III وتم التثبيت بمسمار 3.5mm وزاوية 130 درجة');
+              assert(!clean.hasPHI, `False positive on clinical text: ${JSON.stringify(clean.findings)}`);
+              const recScan = scanRecord({
+                diagnosis: 'Distal Radius Fracture',
+                supervisor: 'أستاذ دكتور طارق محمود',
+                notes: 'المريضة: سارة أحمد علي - 01212345678',
+              });
+              assert(recScan.hasPHI, 'Should detect PHI in notes');
+              assert(!recScan.findings.some((f) => f.field === 'supervisor'), 'Supervisor field must be skipped');
+            },
+          },
+          {
+            name: 'الطمس النظيف للبيانات الحساسة (Redaction)',
+            fn: async () => {
+              const cleaned = redactText('المريض: محمد علي حسن - موبايل 01099887766 - تذكرة رقم 55412');
+              assert(!cleaned.includes('01099887766'), 'Mobile was not redacted');
+              assert(!cleaned.includes('محمد علي'), 'Patient name was not redacted');
+              assert(!cleaned.includes('55412'), 'Ticket number was not redacted');
+              const obj = sanitizeRecord({ notes: '01512345678', supervisor: 'د. كريم' });
+              assert(obj.notes.includes('[REDACTED_PHONE]'), 'sanitizeRecord failed');
+              assert(obj.supervisor === 'د. كريم', 'supervisor modified unexpectedly');
+            },
+          },
+        ],
+      },
+      {
+        title: '3. التشفير المحلي وقفل PIN (crypto.js)',
+        tests: [
+          {
+            name: 'توليد UUID وتشفير/تحقق قفل PIN بـ PBKDF2',
+            fn: async () => {
+              const id = generateUUID();
+              assert(id.length === 36, 'UUID format invalid');
+              const pinHash = await hashPin('2468');
+              assert(pinHash.hash && pinHash.salt, 'Missing hash or salt');
+              assert(await verifyPin('2468', pinHash) === true, 'Valid PIN rejected');
+              assert(await verifyPin('9999', pinHash) === false, 'Invalid PIN accepted');
+            },
+          },
+          {
+            name: 'تشفير وفك تشفير النسخة الاحتياطية بـ AES-GCM 256-bit ورفض الكلمة الخاطئة',
+            fn: async () => {
+              const secretData = { app: 'osteon', sample: 'كسر عنق الفخذ NOF', count: 42 };
+              const env = await encryptPayload(secretData, 'OsteonPass#2026');
+              assert(isEncryptedEnvelope(env), 'Encrypted envelope marker invalid');
+              const decrypted = await decryptPayload(env, 'OsteonPass#2026');
+              assert(decrypted.sample === secretData.sample && decrypted.count === 42, 'Roundtrip mismatch');
+
+              let failedWrongPass = false;
+              try { await decryptPayload(env, 'WrongPassword'); } catch { failedWrongPass = true; }
+              assert(failedWrongPass, 'Wrong passphrase should throw');
+
+              const tampered = { ...env, ciphertext: env.ciphertext.slice(0, -4) + 'AAAA' };
+              let failedTamper = false;
+              try { await decryptPayload(tampered, 'OsteonPass#2026'); } catch { failedTamper = true; }
+              assert(failedTamper, 'Tampered ciphertext should fail GCM authentication');
+            },
+          },
+        ],
+      },
+      {
+        title: '4. محرك IndexedDB وبوابة البيانات وحارس النسخ (db.js)',
+        tests: [
+          {
+            name: 'الحفظ والتحديث وزيادة revision ومنع PHI في وضع block',
+            fn: async () => {
+              const dbName = 'OsteonDB_Test_Core';
+              await deleteOsteonDB(dbName);
+              const db = await openOsteonDB(dbName);
+              try {
+                let blocked = false;
+                try {
+                  await saveRecord(db, 'cases', { diagnosis: 'NOF', notes: 'رقم المريض 01012345678' });
+                } catch (e) { blocked = e instanceof PHIViolationError; }
+                assert(blocked, 'PHI Guard failed to block phone number on save');
+
+                const created = await saveRecord(db, 'cases', {
+                  diagnosis: 'NOF Garden IV',
+                  procedure: 'Bipolar Hemiarthroplasty',
+                  role: 'assisted',
+                });
+                assert(created.id && created.revision === 1, 'Initial save revision must be 1');
+                assert(created.taxonomy === '01-TRAUMA', 'Auto-taxonomy failed');
+
+                const updated = await saveRecord(db, 'cases', {
+                  id: created.id,
+                  study_question: 'Cemented vs Uncemented in elderly?',
+                });
+                assert(updated.revision === 2, 'Update must increment revision to 2');
+                assert(updated.procedure === 'Bipolar Hemiarthroplasty', 'Update must preserve existing fields');
+              } finally {
+                db.close();
+                await deleteOsteonDB(dbName);
+              }
+            },
+          },
+          {
+            name: 'الحذف المنطقي (Tombstone) يختفي من العرض النشط ويُحفظ للمزامنة',
+            fn: async () => {
+              const dbName = 'OsteonDB_Test_Tombstone';
+              await deleteOsteonDB(dbName);
+              const db = await openOsteonDB(dbName);
+              try {
+                const rec = await saveRecord(db, 'cases', { diagnosis: 'ACL Tear' });
+                const tomb = await softDeleteRecord(db, 'cases', rec.id);
+                assert(tomb.deleted_at !== null && tomb.revision === 2, 'Tombstone malformed');
+
+                const active = await getAllRecords(db, 'cases');
+                const withDeleted = await getAllRecords(db, 'cases', { includeDeleted: true });
+                assert(active.length === 0, 'Soft-deleted record appeared in active list');
+                assert(withDeleted.length === 1 && withDeleted[0].deleted_at, 'Tombstone missing from sync export');
+              } finally {
+                db.close();
+                await deleteOsteonDB(dbName);
+              }
+            },
+          },
+          {
+            name: 'حارس النسخ الاحتياطي (Backup Guard) ينذر بعد 5 تعديلات ويُصفّر بعد النسخ',
+            fn: async () => {
+              const dbName = 'OsteonDB_Test_BackupGuard';
+              await deleteOsteonDB(dbName);
+              const db = await openOsteonDB(dbName);
+              try {
+                for (let i = 0; i < 4; i++) {
+                  await saveRecord(db, 'content_items', { title: `Idea ${i}`, status: 'idea' });
+                }
+                let status = await getBackupStatus(db);
+                assert(!status.needsBackup && status.editsSinceBackup === 4, 'Should not trigger at 4 edits');
+
+                await saveRecord(db, 'content_items', { title: 'Idea 5', status: 'idea' });
+                status = await getBackupStatus(db);
+                assert(status.needsBackup && status.editsSinceBackup === 5, 'Must trigger at 5 edits');
+
+                await markBackupCompleted(db);
+                status = await getBackupStatus(db);
+                assert(!status.needsBackup && status.editsSinceBackup === 0, 'Must reset after backup');
+              } finally {
+                db.close();
+                await deleteOsteonDB(dbName);
+              }
+            },
+          },
+        ],
+      },
+      {
+        title: '5. محرك الدمج الحتمي وتزامن جهازين (merge.js)',
+        tests: [
+          {
+            name: 'رفض الملفات الفاسدة أو الإصدارات غير المدعومة بأمان',
+            fn: async () => {
+              const bad1 = validateImportEnvelope({ app: 'other', schema_version: 1, stores: {} });
+              assert(!bad1.valid, 'Wrong app signature accepted');
+              const bad2 = validateImportEnvelope({ app: 'osteon', schema_version: 99, stores: {} });
+              assert(!bad2.valid, 'Future schema version accepted');
+            },
+          },
+          {
+            name: 'قواعد حل التعارض: revision الأعلى يغلب، والتوقيت الأحدث يفصل التساوي',
+            fn: async () => {
+              const a = { id: '1', diagnosis: 'Old', revision: 1, updated_at: '2026-12-23T10:00:00.000Z', deleted_at: null };
+              const b = { id: '1', diagnosis: 'New', revision: 2, updated_at: '2026-12-23T09:00:00.000Z', deleted_at: null };
+              const r1 = resolveRecordConflict(a, b);
+              assert(r1.action === 'updated' && r1.winner.diagnosis === 'New', 'Higher revision must win');
+
+              const c = { id: '1', diagnosis: 'Later', revision: 2, updated_at: '2026-12-23T12:00:00.000Z', deleted_at: null };
+              const r2 = resolveRecordConflict(b, c);
+              assert(r2.action === 'updated' && r2.winner.diagnosis === 'Later', 'Newer UTC timestamp must win on equal revision');
+            },
+          },
+          {
+            name: 'قاعدة الحذف يغلب التعديل (Tombstone Wins) لمنع عودة السجلات المحذوفة',
+            fn: async () => {
+              const activeNewerEdit = { id: 'case-x', diagnosis: 'Edited on Mobile', revision: 4, updated_at: '2026-12-23T15:00:00.000Z', deleted_at: null };
+              const deletedOnDesktop = { id: 'case-x', diagnosis: 'Original', revision: 2, updated_at: '2026-12-23T11:00:00.000Z', deleted_at: '2026-12-23T11:00:00.000Z' };
+              const res = resolveRecordConflict(activeNewerEdit, deletedOnDesktop);
+              assert(res.action === 'deleted', 'Action must be deleted');
+              assert(res.winner.deleted_at === '2026-12-23T11:00:00.000Z', 'Tombstone must win');
+              assert(res.winner.revision === 4, 'Merged tombstone must carry max revision');
+            },
+          },
+          {
+            name: 'حسم التعارض المتزامن (نفس revision والتوقيت) بشكل حتمي متطابق على الجهازين',
+            fn: async () => {
+              const devA = { id: 'tie-1', diagnosis: 'Version A', revision: 3, updated_at: '2026-12-23T14:00:00.000Z', deleted_at: null };
+              const devB = { id: 'tie-1', diagnosis: 'Version B', revision: 3, updated_at: '2026-12-23T14:00:00.000Z', deleted_at: null };
+              const resAB = resolveRecordConflict(devA, devB);
+              const resBA = resolveRecordConflict(devB, devA);
+              assert(resAB.conflict !== null && resBA.conflict !== null, 'Tie must report conflict');
+              assert(resAB.winner.diagnosis === resBA.winner.diagnosis, 'Devices must converge identically');
+            },
+          },
+          {
+            name: 'محاكاة كاملة End-to-End: تصدير مشفر من الموبايل ← دمج في اللابتوب ← التحقق من Rollback Snapshot',
+            fn: async () => {
+              const dbMobileName = 'OsteonDB_Test_Mobile';
+              const dbLaptopName = 'OsteonDB_Test_Laptop';
+              await Promise.all([deleteOsteonDB(dbMobileName), deleteOsteonDB(dbLaptopName)]);
+              const dbMobile = await openOsteonDB(dbMobileName);
+              const dbLaptop = await openOsteonDB(dbLaptopName);
+              try {
+                const c1 = await saveRecord(dbMobile, 'cases', { diagnosis: 'Distal Radius Fracture', role: 'supervised' });
+                const c2 = await saveRecord(dbMobile, 'cases', { diagnosis: 'Tibial Plateau', role: 'assisted' });
+
+                const pass = 'SyncSecret99';
+                const env1 = await exportBackupEnvelope(dbMobile, { passphrase: pass });
+                assert(isEncryptedEnvelope(env1), 'Export should be encrypted');
+
+                const m1 = await executeMerge(dbLaptop, env1, { passphrase: pass });
+                assert(m1.summary.inserted === 2, `Laptop should insert 2 cases, got ${m1.summary.inserted}`);
+
+                const reel = await saveRecord(dbLaptop, 'content_items', { title: 'خرافة جبس الرسغ', pillar: 'myth_vs_fact', status: 'idea' });
+                await saveRecord(dbLaptop, 'cases', { id: c1.id, study_question: 'Volar tilt normal range?' });
+
+                await softDeleteRecord(dbMobile, 'cases', c2.id);
+                const c3 = await saveRecord(dbMobile, 'cases', { diagnosis: 'Scaphoid Fracture', role: 'observed' });
+
+                const envLaptop = await exportBackupEnvelope(dbLaptop, { passphrase: pass });
+                await executeMerge(dbMobile, envLaptop, { passphrase: pass });
+
+                const envMobile2 = await exportBackupEnvelope(dbMobile, { passphrase: pass });
+                await executeMerge(dbLaptop, envMobile2, { passphrase: pass });
+
+                const mobileCases = await getAllRecords(dbMobile, 'cases');
+                const laptopCases = await getAllRecords(dbLaptop, 'cases');
+                const mobileContent = await getAllRecords(dbMobile, 'content_items');
+
+                assert(mobileCases.length === 2, `Mobile should have 2 active cases, got ${mobileCases.length}`);
+                assert(laptopCases.length === 2, `Laptop should have 2 active cases, got ${laptopCases.length}`);
+                assert(!laptopCases.some((c) => c.id === c2.id), 'Deleted Case 2 resurrected on Laptop!');
+                assert(mobileCases.some((c) => c.id === c1.id && c.study_question === 'Volar tilt normal range?'), 'Laptop edit missing on Mobile');
+                assert(laptopCases.some((c) => c.id === c3.id), 'Mobile Case 3 missing on Laptop');
+                assert(mobileContent.length === 1 && mobileContent[0].id === reel.id, 'Content item missing on Mobile');
+
+                const snap = await getRecord(dbLaptop, 'local_state', 'last_pre_merge_snapshot');
+                assert(snap && snap.value && Array.isArray(snap.value.stores.cases), 'Rollback snapshot missing');
+              } finally {
+                dbMobile.close();
+                dbLaptop.close();
+                await Promise.all([deleteOsteonDB(dbMobileName), deleteOsteonDB(dbLaptopName)]);
+              }
+            },
+          },
+        ],
+      },
+    ];
+
+    async function runAll() {
+      const resultsEl = document.getElementById('results');
+      resultsEl.innerHTML = '';
+      let total = 0, pass = 0, fail = 0;
+      const t0 = performance.now();
+
+      for (const suite of suites) {
+        const groupEl = document.createElement('div');
+        groupEl.className = 'group';
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'group-title';
+        titleEl.textContent = suite.title;
+        groupEl.appendChild(titleEl);
+
+        for (const test of suite.tests) {
+          total++;
+          const row = document.createElement('div');
+          row.className = 'test-row';
+          const info = document.createElement('div');
+          info.textContent = test.name;
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+
+          try {
+            await test.fn();
+            pass++;
+            badge.classList.add('pass');
+            badge.textContent = 'PASS';
+          } catch (err) {
+            fail++;
+            badge.classList.add('fail');
+            badge.textContent = 'FAIL';
+            const errBox = document.createElement('div');
+            errBox.className = 'err-msg';
+            errBox.textContent = err?.message || String(err);
+            info.appendChild(errBox);
+          }
+
+          row.appendChild(info);
+          row.appendChild(badge);
+          groupEl.appendChild(row);
+        }
+
+        resultsEl.appendChild(groupEl);
+      }
+
+      const elapsed = Math.round(performance.now() - t0);
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPass').textContent = pass;
+      document.getElementById('statFail').textContent = fail;
+      document.getElementById('statTime').textContent = `${elapsed}ms`;
+    }
+
+    document.getElementById('rerunBtn').addEventListener('click', runAll);
+    runAll();
+  </script>
+</body>
+</html>
